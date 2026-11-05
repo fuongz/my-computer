@@ -2,13 +2,17 @@
  * Runs at document_idle on www.instagram.com, declared statically in the
  * manifest, and does nothing until the tool's switch says so.
  *
- * Its job is one button over the post photo under the pointer, and the three
- * things that button offers:
+ * Its job is one button over the post photo under the pointer — or over a tile
+ * of a grid of posts — and the three things that button offers:
  *
  *   - View image: a lightbox with the full-size image, and the rest of the
  *     carousel one arrow key away;
- *   - Download image: the slide being looked at;
+ *   - Download image: the slide being looked at (on a tile, the cover);
  *   - Download all (N): every photo in a carousel, zipped by the worker.
+ *
+ * A download runs on its own once picked: the menu closes, and a toast at the
+ * bottom of the window follows it to the end — every photo as it comes in, then
+ * saved, or failed and why, with a Retry.
  *
  * Everything this draws hangs off <body>, never inside Instagram's React tree,
  * and finds its photo by asking the browser what is under the pointer rather
@@ -20,7 +24,8 @@
  * asked once per post the first time its menu opens: the `<img>` tags carry
  * 1080px at most, and a carousel only renders the slides next to the one on
  * screen. If that request fails, the image under the pointer still downloads,
- * from the largest size its `srcset` offers.
+ * from the largest size its `srcset` offers — except on a tile, whose `<img>`
+ * is a crop, not the photo.
  */
 
 import {
@@ -33,10 +38,11 @@ import type { ToolStates } from "../../common/types";
 import {
 	IG_BUTTON_CLASS,
 	IG_CDN_HOST,
-	IG_DOWNLOAD,
-	IG_DOWNLOAD_ALL,
+	IG_DOWNLOAD_PORT,
 	IG_LIGHTBOX_CLASS,
 	IG_MENU_CLASS,
+	IG_TOAST_CLASS,
+	IG_TOASTS_CLASS,
 	INSTAGRAM_FULL_SIZE_ID,
 } from "./constants";
 import {
@@ -46,12 +52,26 @@ import {
 	type MediaItem,
 	type Post,
 	parseMediaInfo,
+	shortcodeIn,
 	shortcodeToMediaId,
 	zipFileName,
 } from "./media";
+import {
+	type DownloadFile,
+	type DownloadRequest,
+	describeProgress,
+	isFinal,
+	type Progress,
+} from "./progress";
 
 /** Instagram web's public app id; its API answers the web client only with it. */
 const IG_APP_ID = "936619743392459";
+
+/** How long a post's media-info may take before the menu offers a Retry instead. */
+const POST_TIMEOUT_MS = 15_000;
+
+/** How long a "Saved" toast stays. A failure stays until it is dismissed. */
+const SAVED_TOAST_MS = 4_000;
 
 /** Smaller than this is an avatar or a thumbnail, not a post's photo. */
 const MIN_WIDTH = 200;
@@ -72,13 +92,38 @@ const NEXT_ICON = "M9 5l7 7-7 7";
 
 type Media = HTMLImageElement | HTMLVideoElement;
 
-/** What a menu was opened for. `post` is `undefined` while it is being asked for. */
+/**
+ * What a menu was opened for. `post` is `undefined` while it is being asked
+ * for, `null` if that failed. `tile` is a grid's thumbnail of a post rather
+ * than the post itself.
+ */
 interface MenuContext {
 	media: Media;
 	shortcode: string;
 	carousel: boolean;
+	tile: boolean;
 	post: Post | null | undefined;
 }
+
+/** A download the page is following, and the toast it shows on. */
+interface Job {
+	root: HTMLDivElement;
+	label: HTMLSpanElement;
+	actions: HTMLDivElement;
+	fill: HTMLDivElement;
+	/** What the toast says before the worker says anything. */
+	first: Progress;
+	/** Works out what to ask the worker for, or why there is nothing to ask. Run again by Retry. */
+	prepare: (job: Job) => Promise<DownloadRequest | string>;
+	cancellable: boolean;
+	port: chrome.runtime.Port | null;
+	/** Which buttons the toast has, so they are only rebuilt — and lose focus — when that changes. */
+	mode: "running" | "failed" | "done" | null;
+	hideTimer?: ReturnType<typeof setTimeout>;
+}
+
+/** The page's own end, for a port that dropped before the worker said it was done. */
+type Shown = Progress | { stage: "stopped" };
 
 let states: ToolStates = readMirroredStates();
 let enabled = isEnabled();
@@ -93,6 +138,10 @@ let restoreOverflow: string | null = null;
 
 /** One request per post per page load, failures excepted so a retry can work. */
 const posts = new Map<string, Promise<Post | null>>();
+
+/** Downloads still on screen, and the column their toasts stack in. */
+const jobs = new Set<Job>();
+let toasts: HTMLDivElement | null = null;
 
 reconcileWithSyncedSettings();
 watchForSettingChanges();
@@ -121,13 +170,17 @@ function watchForSettingChanges(): void {
 	});
 }
 
-/** Off takes everything down at once; nothing is drawn again until a photo is hovered. */
+/**
+ * Off takes everything down at once, downloads in flight included; nothing is
+ * drawn again until a photo is hovered.
+ */
 function setEnabled(value: boolean): void {
 	enabled = value;
 	if (enabled) return;
 	closeLightbox();
 	closeMenu();
 	hideButton();
+	for (const job of jobs) cancelJob(job);
 }
 
 /* --- finding the photo ------------------------------------------------- */
@@ -140,6 +193,7 @@ function setEnabled(value: boolean): void {
 function mediaAt(x: number, y: number): Media | null | "self" {
 	for (const element of document.elementsFromPoint(x, y)) {
 		if (button?.contains(element)) return "self";
+		if (toasts?.contains(element)) return null; // not the photo behind a toast
 		if (element instanceof HTMLImageElement) return isPostImage(element) ? element : null;
 		if (element instanceof HTMLVideoElement) return isCarouselVideo(element) ? element : null;
 	}
@@ -149,10 +203,18 @@ function mediaAt(x: number, y: number): Media | null | "self" {
 function isPostImage(image: HTMLImageElement): boolean {
 	if (!isLargeEnough(image)) return false;
 	if (!isCdn(image.currentSrc || image.src)) return false;
-	// A photo inside a link to a post is a thumbnail of it: the profile grid, the
-	// explore page, "More posts from" under a post. Out of scope; open the post.
-	if (image.closest('a[href*="/p/"], a[href*="/reel/"], header')) return false;
+	// The profile's header is avatars and highlights; a reel's tile is a video.
+	if (image.closest('header, a[href*="/reel/"]')) return false;
 	return shortcodeFor(image) !== null;
+}
+
+/**
+ * A photo inside a link to a post is a tile of a grid: the profile's posts,
+ * tagged and saved, the explore page, "More posts from" under a post. The link
+ * is the post's own, so it names the shortcode outright.
+ */
+function tileLink(element: Element): HTMLAnchorElement | null {
+	return element.closest<HTMLAnchorElement>('a[href*="/p/"]');
 }
 
 function isCarouselVideo(video: HTMLVideoElement): boolean {
@@ -188,6 +250,9 @@ function postContainer(element: Element): Element | null {
  * open in a dialog, also has it in the address bar.
  */
 function shortcodeFor(element: Element): string | null {
+	const tile = tileLink(element);
+	if (tile) return shortcodeIn(tile.getAttribute("href") ?? "");
+
 	const container = postContainer(element);
 	if (!container) return null;
 
@@ -197,10 +262,6 @@ function shortcodeFor(element: Element): string | null {
 
 	if (container.matches("article") && !container.closest('[role="dialog"]')) return null;
 	return shortcodeIn(window.location.pathname);
-}
-
-function shortcodeIn(path: string): string | null {
-	return /\/p\/([A-Za-z0-9_-]+)/.exec(path)?.[1] ?? null;
 }
 
 /**
@@ -343,7 +404,8 @@ function openMenu(): void {
 	const shortcode = shortcodeFor(target);
 	if (!shortcode) return;
 
-	context = { media: target, shortcode, carousel: isInCarousel(target), post: undefined };
+	const tile = tileLink(target) !== null;
+	context = { media: target, shortcode, carousel: !tile && isInCarousel(target), tile, post: undefined };
 	menu = document.createElement("div");
 	menu.className = IG_MENU_CLASS;
 	menu.setAttribute("role", "menu");
@@ -356,11 +418,14 @@ function openMenu(): void {
 	renderMenu();
 	place();
 	focusItem(0);
+	loadPost(context);
+}
 
-	const opened = context;
-	void postFor(shortcode).then((post) => {
-		if (context !== opened) return; // closed, or reopened on another photo
-		opened.post = post;
+/** Fills the open menu in once the post's details arrive — or once they fail to. */
+function loadPost(ctx: MenuContext): void {
+	void postFor(ctx.shortcode).then((post) => {
+		if (context !== ctx) return; // closed, or reopened on another photo
+		ctx.post = post;
 		const focused = items().indexOf(document.activeElement as HTMLButtonElement);
 		renderMenu();
 		if (focused >= 0) focusItem(focused);
@@ -377,42 +442,55 @@ function closeMenu(): void {
 	if (hadFocus) button?.focus();
 }
 
-/** Rebuilt whole whenever the post's details arrive; it is three rows. */
+/**
+ * Rebuilt whole whenever the post's details arrive; it is a few rows. A tile
+ * might be a carousel until the answer says otherwise, so it gets the
+ * "Download all" row while it waits.
+ */
 function renderMenu(): void {
 	if (!menu || !context) return;
 	const ctx = context;
 	const current = currentSlide(ctx);
 	const isVideo = current.item?.kind === "video" || ctx.media instanceof HTMLVideoElement;
+	// A tile's own <img> is a crop: nothing to view until the original is known.
+	const canView = !isVideo && !(ctx.tile && !ctx.post);
 
 	menu.replaceChildren(
-		menuItem("View image", isVideo, () => {
+		menuItem("View image", !canView, () => {
 			closeMenu();
 			view(ctx);
 		}),
 		menuItem("Download image", isVideo, () => {
 			closeMenu();
-			void download(ctx);
+			download(ctx);
 		}),
 	);
 	if (isVideo) menu.append(hint("Videos aren't supported"));
 
 	const images = ctx.post?.items.filter((item) => item.kind === "image") ?? [];
-	const isCarousel = ctx.post ? ctx.post.items.length > 1 : ctx.carousel;
+	const isCarousel = ctx.post ? ctx.post.items.length > 1 : ctx.carousel || ctx.tile;
 	if (!isCarousel) return;
 
 	if (ctx.post === undefined) {
-		menu.append(menuItem("Download all…", true, () => {}));
+		menu.append(menuItem("Download all", true, () => {}), hint("Loading post…"));
 	} else if (ctx.post === null) {
-		menu.append(menuItem("Download all", true, () => {}), hint("Couldn't load this post"));
+		menu.append(
+			menuItem("Download all", true, () => {}),
+			hint("Couldn't load this post"),
+			menuItem("Retry", false, () => {
+				ctx.post = undefined;
+				renderMenu();
+				focusItem(0);
+				loadPost(ctx);
+			}),
+		);
 	} else {
-		const row = menuItem(`Download all (${images.length})`, images.length === 0, () => {
-			row.disabled = true;
-			row.textContent = `Zipping ${images.length} images…`;
-			void downloadAll(ctx).finally(() => {
-				if (context === ctx) closeMenu();
-			});
-		});
-		menu.append(row);
+		menu.append(
+			menuItem(`Download all (${images.length})`, images.length === 0, () => {
+				closeMenu();
+				downloadAll(ctx);
+			}),
+		);
 	}
 }
 
@@ -475,6 +553,8 @@ function onMenuKey(event: KeyboardEvent): void {
  * in the media-info answer match. `slide` is 1-based, for the file name.
  */
 function currentSlide(ctx: MenuContext): { item: MediaItem | null; slide: number | null } {
+	// A tile shows its post's cover, which is slide 1 whatever its crop is called.
+	if (ctx.tile) return { item: ctx.post?.items[0] ?? null, slide: 1 };
 	if (!(ctx.media instanceof HTMLImageElement)) return { item: null, slide: null };
 
 	const key = assetKey(ctx.media.currentSrc || ctx.media.src);
@@ -485,11 +565,14 @@ function currentSlide(ctx: MenuContext): { item: MediaItem | null; slide: number
 	return { item: null, slide: ctx.carousel ? null : 1 };
 }
 
-/** The best URL there is for the slide on screen: the original, or the page's largest. */
+/**
+ * The best URL there is for the slide on screen: the original, or the page's
+ * largest. Never a tile's, which is a square crop of the photo.
+ */
 function currentUrl(ctx: MenuContext): string | null {
 	const { item } = currentSlide(ctx);
 	if (item) return item.url;
-	if (!(ctx.media instanceof HTMLImageElement)) return null;
+	if (ctx.tile || !(ctx.media instanceof HTMLImageElement)) return null;
 	return largestFromSrcset(ctx.media.srcset, ctx.media.currentSrc || ctx.media.src);
 }
 
@@ -507,43 +590,50 @@ function view(ctx: MenuContext): void {
 	else openLightbox(images, start);
 }
 
-async function download(ctx: MenuContext): Promise<void> {
-	const url = currentUrl(ctx);
-	if (!url) return;
-	const { slide } = currentSlide(ctx);
-	const username = ctx.post?.username ?? "instagram";
-	await send({
-		type: IG_DOWNLOAD,
-		url,
-		filename: imageFileName(username, ctx.shortcode, slide, url),
+/**
+ * Waits for the post's details if they are still on their way, so a click that
+ * beats them still gets the original rather than the page's 1080px. A tile has
+ * no fallback at all, so for one a failed answer is asked for again.
+ */
+function download(ctx: MenuContext): void {
+	const loading = ctx.post === undefined || (ctx.tile && ctx.post === null);
+	const first: Progress = loading ? { stage: "loading" } : { stage: "downloading", done: 0, total: 1 };
+
+	startJob(first, false, async (job) => {
+		if (ctx.post === undefined || (ctx.tile && ctx.post === null)) {
+			show(job, { stage: "loading" });
+			ctx.post = await postFor(ctx.shortcode);
+		}
+
+		const { item, slide } = currentSlide(ctx);
+		if (item?.kind === "video") return "Videos aren't supported";
+		const url = currentUrl(ctx);
+		if (!url) return "Couldn't load this post";
+
+		const username = ctx.post?.username ?? "instagram";
+		const filename = imageFileName(username, ctx.shortcode, slide, url);
+		// `slide` only feeds a zip's "slide 4 failed"; an unplaced image is still one file.
+		return { kind: "one", file: { url, filename, slide: slide ?? 1 } };
 	});
 }
 
-async function downloadAll(ctx: MenuContext): Promise<void> {
+function downloadAll(ctx: MenuContext): void {
 	const post = ctx.post;
 	if (!post) return;
 
-	const files = post.items.flatMap((item, index) =>
+	const files: DownloadFile[] = post.items.flatMap((item, index) =>
 		item.kind === "image"
-			? [{ url: item.url, filename: imageFileName(post.username, post.shortcode, index + 1, item.url) }]
+			? [{ url: item.url, filename: imageFileName(post.username, post.shortcode, index + 1, item.url), slide: index + 1 }]
 			: [],
 	);
 	if (files.length === 0) return;
 
-	await send({
-		type: IG_DOWNLOAD_ALL,
+	const zipName = zipFileName(post.username, post.shortcode);
+	startJob({ stage: "downloading", done: 0, total: files.length }, true, async () => ({
+		kind: "all",
 		files,
-		zipName: zipFileName(post.username, post.shortcode),
-	});
-}
-
-/** The worker does the downloading; a worker that is gone has nothing to report back. */
-async function send(message: object): Promise<void> {
-	try {
-		await chrome.runtime.sendMessage(message);
-	} catch {
-		// The extension was reloaded under this tab; the page needs a reload too.
-	}
+		zipName,
+	}));
 }
 
 /* --- the post's details ------------------------------------------------ */
@@ -563,7 +653,8 @@ function postFor(shortcode: string): Promise<Post | null> {
 /**
  * Same origin as the page, so it goes out with the session the user is already
  * signed in with — the same request Instagram's own page makes for a post, and
- * nothing it could not already see.
+ * nothing it could not already see. Given up on after POST_TIMEOUT_MS, so a
+ * slow answer ends in a Retry rather than a menu that waits forever.
  */
 async function fetchPost(shortcode: string): Promise<Post | null> {
 	const id = shortcodeToMediaId(shortcode);
@@ -572,12 +663,184 @@ async function fetchPost(shortcode: string): Promise<Post | null> {
 		const response = await fetch(`/api/v1/media/${id}/info/`, {
 			credentials: "include",
 			headers: { "X-IG-App-ID": IG_APP_ID, "X-Requested-With": "XMLHttpRequest" },
+			signal: AbortSignal.timeout(POST_TIMEOUT_MS),
 		});
 		if (!response.ok) return null;
 		return parseMediaInfo(await response.json());
 	} catch {
 		return null;
 	}
+}
+
+/* --- downloads and their toasts ---------------------------------------- */
+
+/*
+ * Each download is a port to the worker, and a toast that shows what comes
+ * back on it. The toast lives apart from the menu and the button, so closing
+ * one or moving off the photo loses nothing. A port that drops before the
+ * worker said it was done means the worker was stopped mid-way — said so on
+ * the toast, with a Retry, rather than left as a wait that never ends.
+ */
+
+function startJob(first: Progress, cancellable: boolean, prepare: Job["prepare"]): void {
+	const root = document.createElement("div");
+	root.className = IG_TOAST_CLASS;
+
+	const label = document.createElement("span");
+	label.className = `${IG_TOAST_CLASS}-label`;
+	label.setAttribute("role", "status");
+
+	const actions = document.createElement("div");
+	actions.className = `${IG_TOAST_CLASS}-actions`;
+
+	// The label already says "3 of 10"; the bar is the same thing at a glance.
+	const bar = document.createElement("div");
+	bar.className = `${IG_TOAST_CLASS}-bar`;
+	bar.setAttribute("aria-hidden", "true");
+	const fill = document.createElement("div");
+	bar.append(fill);
+
+	root.append(label, actions, bar);
+	toastArea().append(root);
+
+	const job: Job = { root, label, actions, fill, first, prepare, cancellable, port: null, mode: null };
+	jobs.add(job);
+	void runJob(job);
+}
+
+/** From the top: also what Retry does. */
+async function runJob(job: Job): Promise<void> {
+	job.port?.disconnect();
+	job.port = null;
+	show(job, job.first);
+
+	let request: DownloadRequest | string;
+	try {
+		request = await job.prepare(job);
+	} catch {
+		request = "Something went wrong";
+	}
+	if (!jobs.has(job)) return; // cancelled, or the tool was switched off meanwhile
+	if (typeof request === "string") {
+		show(job, { stage: "failed", reason: request });
+		return;
+	}
+
+	let port: chrome.runtime.Port;
+	try {
+		port = chrome.runtime.connect({ name: IG_DOWNLOAD_PORT });
+	} catch {
+		// The extension was reloaded under this tab; nothing on its side answers any more.
+		show(job, { stage: "failed", reason: "reload the page and try again" });
+		return;
+	}
+	job.port = port;
+
+	let ended = false;
+	port.onMessage.addListener((progress: Progress) => {
+		if (job.port !== port) return;
+		show(job, progress);
+		if (!isFinal(progress)) return;
+		ended = true;
+		job.port = null;
+		port.disconnect();
+	});
+	port.onDisconnect.addListener(() => {
+		void chrome.runtime.lastError; // read, so Chrome does not report it as unchecked
+		if (job.port !== port) return;
+		job.port = null;
+		if (ended || !jobs.has(job)) return;
+		// The extension was reloaded under this tab: Retry would only drop again.
+		if (!chrome.runtime?.id) show(job, { stage: "failed", reason: "reload the page and try again" });
+		else show(job, { stage: "stopped" });
+	});
+	port.postMessage(request);
+}
+
+function show(job: Job, progress: Shown): void {
+	clearTimeout(job.hideTimer);
+	if (progress.stage === "cancelled") {
+		endJob(job);
+		return;
+	}
+
+	job.label.textContent = progress.stage === "stopped" ? "Stopped. Try again." : describeProgress(progress);
+	job.root.dataset.stage = progress.stage;
+
+	const fraction =
+		progress.stage === "downloading" && progress.total > 1
+			? progress.done / progress.total
+			: progress.stage === "zipping"
+				? 1
+				: null;
+	job.root.classList.toggle("has-bar", fraction !== null);
+	job.fill.style.width = `${(fraction ?? 0) * 100}%`;
+
+	const mode =
+		progress.stage === "failed" || progress.stage === "stopped"
+			? "failed"
+			: progress.stage === "saved"
+				? "done"
+				: "running";
+	if (mode !== job.mode) {
+		job.mode = mode;
+		// Retry replaces itself with Cancel; focus follows rather than dropping to <body>.
+		const hadFocus = job.actions.contains(document.activeElement);
+		job.actions.replaceChildren(...toastActions(job, mode));
+		if (hadFocus) job.actions.querySelector("button")?.focus();
+	}
+
+	// A clean save goes by itself; one with slides missing waits to be read.
+	if (progress.stage === "saved" && progress.failed.length === 0) {
+		job.hideTimer = setTimeout(() => endJob(job), SAVED_TOAST_MS);
+	}
+}
+
+function toastActions(job: Job, mode: NonNullable<Job["mode"]>): HTMLButtonElement[] {
+	if (mode === "running") {
+		return job.cancellable ? [toastButton("Cancel", () => cancelJob(job))] : [];
+	}
+	const dismiss = toastButton("", () => endJob(job));
+	dismiss.classList.add(`${IG_TOAST_CLASS}-dismiss`);
+	dismiss.setAttribute("aria-label", "Dismiss");
+	dismiss.append(icon(CLOSE_ICON, 16));
+	return mode === "failed" ? [toastButton("Retry", () => void runJob(job)), dismiss] : [dismiss];
+}
+
+function toastButton(text: string, run: () => void): HTMLButtonElement {
+	const element = document.createElement("button");
+	element.type = "button";
+	element.textContent = text;
+	element.addEventListener("click", (event) => {
+		event.stopPropagation();
+		run();
+	});
+	return element;
+}
+
+/** Closing the port is the worker's signal to stop fetching. */
+function cancelJob(job: Job): void {
+	const port = job.port;
+	job.port = null;
+	port?.disconnect();
+	endJob(job);
+}
+
+function endJob(job: Job): void {
+	clearTimeout(job.hideTimer);
+	job.root.remove();
+	jobs.delete(job);
+	if (jobs.size === 0) toasts?.remove();
+}
+
+/** Bottom-centre, above the lightbox too, and only on the page while it holds a toast. */
+function toastArea(): HTMLDivElement {
+	if (!toasts) {
+		toasts = document.createElement("div");
+		toasts.className = IG_TOASTS_CLASS;
+	}
+	if (!toasts.isConnected) document.body.append(toasts);
+	return toasts;
 }
 
 /* --- the lightbox ------------------------------------------------------ */

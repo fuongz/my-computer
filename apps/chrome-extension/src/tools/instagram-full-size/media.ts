@@ -1,6 +1,7 @@
 /*
  * The pure half of the tool: no DOM, no chrome.*, so scripts/check-instagram.ts
- * can run all of it offline.
+ * can run all of it offline. Even the photo fetch takes its `fetch` as an
+ * argument, so a stalled or failing server can be stood in for.
  *
  * Instagram's page knows a post by its shortcode — the `CxYz…` in /p/CxYz…/ —
  * but the endpoint that lists a post's full-size images wants the numeric media
@@ -29,6 +30,15 @@ export function shortcodeToMediaId(shortcode: string): string | null {
 		id = id * 64n + BigInt(digit);
 	}
 	return id.toString();
+}
+
+/**
+ * The shortcode in a post's path: `/p/{code}/`, or `/{username}/p/{code}/` as
+ * the profile grid links it. A reel's `/reel/{code}/` is not a photo post and
+ * gives nothing.
+ */
+export function shortcodeIn(path: string): string | null {
+	return /\/p\/([A-Za-z0-9_-]+)/.exec(path)?.[1] ?? null;
 }
 
 /** One slide of a post, as far as this tool cares about it. */
@@ -159,6 +169,125 @@ export function imageFileName(
 export function zipFileName(username: string, shortcode: string): string {
 	return `${safe(username)}_${safe(shortcode)}.zip`;
 }
+
+/* --- fetching a photo -------------------------------------------------- */
+
+/** Why a photo did not come down, in words the toast can show. */
+export class FetchFailure extends Error {
+	constructor(
+		readonly kind: "timeout" | "http" | "network",
+		readonly status?: number,
+	) {
+		super(kind === "http" ? `HTTP ${status}` : kind);
+	}
+}
+
+export function describeFailure(error: unknown): string {
+	if (!(error instanceof FetchFailure)) return "Something went wrong";
+	if (error.kind === "timeout") return "Instagram stopped responding";
+	if (error.kind === "http") return `Instagram answered ${error.status}`;
+	return "Couldn't reach Instagram";
+}
+
+export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
+
+export interface FetchBytesOptions {
+	/** Injected so the checks can stand in a server that stalls or fails. */
+	fetch?: Fetch;
+	/** How long the response may go without a byte arriving before it is given up on. */
+	stallMs?: number;
+	/** Tries in all, so 2 is one retry. */
+	attempts?: number;
+	/** The user's cancel. It is never retried. */
+	signal?: AbortSignal;
+}
+
+/**
+ * One photo's bytes, or a {@link FetchFailure} — never a wait without end.
+ *
+ * The clock is on silence, not on the whole download: a large photo on a slow
+ * line that keeps arriving is fine, and one that stops for `stallMs` is not.
+ * A failed try is tried once more, because a CDN edge that drops one request
+ * usually answers the next. Every wait is raced against the abort, so this
+ * holds even for a `fetch` that ignores its signal.
+ */
+export async function fetchBytes(url: string, options: FetchBytesOptions = {}): Promise<Uint8Array<ArrayBuffer>> {
+	const { fetch: get = (input, init) => fetch(input, init), stallMs = 20_000, attempts = 2, signal } = options;
+
+	let lastError: unknown = new FetchFailure("network");
+	for (let attempt = 0; attempt < attempts; attempt++) {
+		signal?.throwIfAborted();
+		try {
+			return await fetchOnce(get, url, stallMs, signal);
+		} catch (error) {
+			if (signal?.aborted) throw error;
+			lastError = error;
+		}
+	}
+	throw lastError;
+}
+
+async function fetchOnce(
+	get: Fetch,
+	url: string,
+	stallMs: number,
+	outer: AbortSignal | undefined,
+): Promise<Uint8Array<ArrayBuffer>> {
+	const controller = new AbortController();
+	const cancel = () => controller.abort(outer?.reason);
+	outer?.addEventListener("abort", cancel, { once: true });
+
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const rearm = () => {
+		clearTimeout(timer);
+		timer = setTimeout(() => controller.abort(new FetchFailure("timeout")), stallMs);
+	};
+
+	const aborted = new Promise<never>((_, reject) => {
+		controller.signal.addEventListener("abort", () => reject(controller.signal.reason), { once: true });
+	});
+	aborted.catch(() => {}); // only ever read through the races below
+
+	let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+	try {
+		rearm();
+		const response = await Promise.race([get(url, { credentials: "omit", signal: controller.signal }), aborted]);
+		if (!response.ok) throw new FetchFailure("http", response.status);
+
+		reader = response.body?.getReader();
+		if (!reader) return new Uint8Array(await Promise.race([response.arrayBuffer(), aborted]));
+
+		const chunks: Uint8Array[] = [];
+		let size = 0;
+		for (;;) {
+			rearm();
+			const { done, value } = await Promise.race([reader.read(), aborted]);
+			if (done) break;
+			chunks.push(value);
+			size += value.length;
+		}
+		return join(chunks, size);
+	} catch (error) {
+		void reader?.cancel().catch(() => {});
+		if (outer?.aborted || error instanceof FetchFailure) throw error;
+		throw new FetchFailure("network");
+	} finally {
+		clearTimeout(timer);
+		outer?.removeEventListener("abort", cancel);
+	}
+}
+
+function join(chunks: Uint8Array[], size: number): Uint8Array<ArrayBuffer> {
+	const out = new Uint8Array(size);
+	let offset = 0;
+	for (const chunk of chunks) {
+		out.set(chunk, offset);
+		offset += chunk.length;
+	}
+	return out;
+}
+
+/* --- shared ------------------------------------------------------------ */
 
 /** Usernames and shortcodes are already this alphabet; anything else is not trusted into a path. */
 function safe(part: string): string {

@@ -257,14 +257,28 @@ opens, and a miniplayer pinned to `inset: 0` is not a miniplayer.
 
 Instagram shows a post's photo at whatever size fits the column and gives no way
 to see it larger or save it. Switch the tool on, hover a photo in the feed, on a
-post's own page or in a post opened over a profile, and a button appears in its
-top-right corner. It opens a menu:
+post's own page or in a post opened over a profile — or a tile of a grid of
+posts: a profile's posts, tagged or saved, the explore page, "More posts from" —
+and a button appears in its top-right corner. It opens a menu:
 
 | Item                 | What it does                                                                 |
 | -------------------- | ---------------------------------------------------------------------------- |
 | **View image**       | A lightbox with the photo at full size. On a carousel, ← and → (or the arrows on screen) step through every photo in it. |
-| **Download image**   | Saves the photo on screen — on a carousel, the slide you are looking at — as `{username}_{shortcode}_{n}.jpg`. |
+| **Download image**   | Saves the photo on screen — on a carousel, the slide you are looking at; on a tile, the cover — as `{username}_{shortcode}_{n}.jpg`. |
 | **Download all (N)** | Carousels only. Every photo in the post, in one `{username}_{shortcode}.zip`. |
+
+**Every download shows where it is.** Once picked, a download runs on its own:
+the menu closes and a toast at the bottom of the window follows it — `Loading
+post…` while the post's details are still on their way, `Downloading 3 of 10`
+with a bar as each photo comes in, `Zipping…`, then `Saved {file}` once Chrome
+says the file is on disk. A carousel's download has a **Cancel**. Nothing waits
+without end: the post's details get 15 seconds, and each photo is given up on
+after 20 seconds without a byte arriving (a slow photo that keeps coming is
+fine) and tried once more. A failure stays on screen with its reason —
+`Failed: Instagram answered 403`, or Chrome's own error code — and a **Retry**;
+so does `Stopped. Try again.`, if the extension's worker is stopped mid-way. A
+photo that still fails after its retry is left out of the zip rather than
+sinking it: `Saved 9 of 10 (slide 4 failed)`.
 
 Videos are not handled: on a video slide the first two items are disabled, and
 **Download all** counts and zips the photos only, numbered by their slide so
@@ -279,24 +293,32 @@ ever see what you can — and gets every slide at its largest size, typically
 1440px. The id is the post's shortcode decoded from base 64, so it costs no
 extra lookup. If that request fails, **View** and **Download image** still work
 from the largest size the `<img>` offers, and **Download all** says it could not
-load the post.
+load the post and offers a **Retry**. A tile has no such fallback — its `<img>`
+is a square crop, not the photo — so on a tile **View** waits for the answer.
 
 **Which photo is "this one".** The button finds its photo by asking the browser
 what is under the pointer (`elementsFromPoint`), not by walking Instagram's
 markup: the class names there change with every deploy, and a transparent layer
 over each photo takes every mouse event. On a carousel, the slide on screen is
 matched to its place in the post by its CDN file name, which every size of the
-same image shares. Thumbnails — anything inside a link to a post, like a profile
-grid — are left alone; open the post.
+same image shares. A photo inside a link to a post is a grid's tile, and the
+link names the post outright; a reel's tile (`/reel/`) gets no button.
 
-**The downloads happen in the worker.** Only there can Chrome name the file,
-and only there do the CDN host permissions let it read the bytes to zip them.
-The zip is written by a small store-only writer (`src/common/zip.ts`, no
-compression: JPEGs do not get smaller), and if building it fails the photos come
-down one by one instead. The worker trusts nothing in the message: it has to
-come from an instagram.com tab with the tool on, every URL has to be on
-Instagram's CDN, and every file name is reduced to a bare name in your
-Downloads folder.
+**The downloads happen in the worker, the zips in an offscreen page.** Only the
+extension can name a downloaded file, and only its own pages can read the CDN's
+bytes to zip them. Each download is a port from the tab to the worker, which
+answers on it step by step; a port that drops is how the tab knows the worker
+was stopped. A carousel's zip is not built in the worker, for two reasons: a
+worker has no `URL.createObjectURL`, and a zip handed to `chrome.downloads` as a
+`data:` URL fails once it passes a couple of megabytes — about four photos.
+Chrome also stops a worker whose `fetch()` goes 30 seconds without an answer.
+So the worker opens an offscreen document (`src/offscreen/instagram-zip.ts`),
+which fetches the photos four at a time, zips them with a small store-only
+writer (`src/common/zip.ts`, no compression: JPEGs do not get smaller), and
+hands back a `blob:` URL; the worker saves that, then closes the document. The
+worker trusts nothing in a request: it has to come from an instagram.com tab
+with the tool on, every URL has to be on Instagram's CDN, and every file name
+is reduced to a bare name in your Downloads folder.
 
 ## The web app
 
@@ -362,6 +384,9 @@ apps/chrome-extension/src/
     ui.ts          Button, Segmented, Switch and Menu
   background/
     index.ts       the service worker: the context menu, and the only key reader
+    instagram.ts   Instagram Full Size's downloads, and their progress
+  offscreen/
+    instagram-zip.*  the hidden page that fetches a carousel and zips it
   options/
     index.html     the Settings page
     index.ts       its behaviour
@@ -583,7 +608,7 @@ Run every one of these from the repo root.
 | `bun run preview:popup`     | Drive the built popup in headless Chrome and check the dashboard, into `.preview/`. |
 | `bun run preview:task-name` | Drive the task-name card through its three states over a hostile host page. |
 | `bun run preview:youtube`   | Screenshot real YouTube watch pages in cinema mode, and check the player is the viewport. |
-| `bun run check:instagram`   | Offline checks for Instagram Full Size: the zip opens in `unzip` and `tar`, shortcodes decode to the right ids, and media-info answers parse. Opens nothing. |
+| `bun run check:instagram`   | Offline checks for Instagram Full Size: the zip opens in `unzip` and `tar`, shortcodes decode to the right ids (from a grid tile's link too), media-info answers parse, the toast's lines read right, and a photo fetch against a stalled or failing stand-in server times out and retries. Opens nothing. |
 
 ### The web app
 
@@ -775,7 +800,8 @@ Those need Load unpacked and a human.
 | `contextMenus`                         | Puts **Translate to task name** on the right-click menu — only when you have text selected, and only while that tool is switched on. |
 | content script on `http(s)://*/*`      | Task Name Translator's button over a selection, and its popover. It cannot listen for a selection on a page it is not on. This is what Chrome describes as "read and change all your data on all websites"; the script holds no key, makes no request, and does nothing at all while the tool is off. |
 | `scripting` + `activeTab`              | Only to cover tabs that were already open when the extension was installed or reloaded — Chrome does not retro-inject a content script into those. |
-| `downloads`                            | Instagram Full Size saving a photo, or a carousel's zip, under a name of its own. Nothing else is downloaded. |
+| `downloads`                            | Instagram Full Size saving a photo, or a carousel's zip, under a name of its own, and knowing when it is on disk. Nothing else is downloaded. |
+| `offscreen`                            | Instagram Full Size building a carousel's zip as a Blob, in a hidden page that is open only while a zip is in flight. No permission prompt. |
 | `https://*.pinterest.com/*`            | The Pinterest theme's content script and stylesheet.                      |
 | `https://www.youtube.com/*`            | YouTube Cinema's content script and stylesheet. It reads nothing but the page YouTube already rendered — the video's title included — and makes no request; on anything but a watch page it does nothing at all. |
 | `https://esports-api.lolesports.com/*` | T1's schedule. Only requested once the tracker is switched on.            |

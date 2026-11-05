@@ -1,5 +1,20 @@
 # Todo
 
+## Instagram Full Size: tiến trình khi tải + nút trên lưới ảnh
+
+Gate: Lanework `FE-03` (approved: D5a zip phần còn lại, D6a offscreen + blob:,
+D7a cùng menu trên lưới, có Cancel).
+
+1. [x] `media.ts` + `progress.ts`: shortcode từ `href` ô lưới, text tiến trình,
+       fetch có timeout (theo khoảng im lặng) + thử lại, nhận `fetch` qua tham số.
+2. [x] Worker + offscreen document: port cho mỗi lần tải, gửi tiến trình,
+       theo dõi `chrome.downloads.onChanged`, zip phần ảnh tải được.
+3. [x] `content.ts` + `overlay.css`: toast tiến trình, timeout + Retry cho media-info,
+       nút trên ô lưới, bỏ chỗ nuốt lỗi im lặng.
+4. [x] `check-instagram.ts` + README.
+5. [x] `bun run gate` + `bun run check:instagram` pass. V3–V5 chờ anh test tay
+       (Load unpacked, không tự mở IG).
+
 ## Generated-image height
 
 1. [x] Raise the generated result's maximum height to 100vh.
@@ -330,3 +345,10 @@ typecheck and local icon renders only.
 2. [x] Content script: hover button over post images, dropdown (View image / Download image / Download all (N)), lightbox; gated on the tool switch.
 3. [x] Service worker: validated download + zip messages via `chrome.downloads`; manifest permissions, registry, build scripts.
 4. [ ] Offline check script (`scripts/check-instagram.ts`), gate, README; hand off V3–V5 for a visual check.
+
+## Instagram Full Size: "Stopped. Try again." khi tải
+
+1. [x] `background/instagram.ts` `settled()`: poll `chrome.downloads.search` mỗi 10s để worker
+       không bị Chrome tắt khi một file tải > 30s (onChanged không báo tiến độ byte).
+2. [x] `content.ts`: port đứt vì extension vừa reload → báo "reload the page", không phải "Stopped".
+3. [x] `typecheck` + `build` + `check:instagram` pass. Test tay trên IG do anh làm.

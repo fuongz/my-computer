@@ -3,7 +3,7 @@
   "name": "fuongz's Extensions",
   "version": "1.0.0",
   "description": "A small toolbox of browser tweaks, each switched on or off from one dashboard.",
-  "permissions": ["storage", "contextMenus", "scripting", "activeTab", "downloads"],
+  "permissions": ["storage", "contextMenus", "scripting", "activeTab", "downloads", "offscreen"],
   "host_permissions": [
     "https://*.pinterest.com/*",
     "https://esports-api.lolesports.com/*",
