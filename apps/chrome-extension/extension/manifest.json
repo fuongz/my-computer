@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "fuongz's Extensions",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A small toolbox of browser tweaks, each switched on or off from one dashboard.",
   "permissions": ["storage", "contextMenus", "scripting", "activeTab", "downloads", "offscreen"],
   "host_permissions": [
@@ -40,6 +40,13 @@
       "matches": ["https://www.instagram.com/*"],
       "css": ["dist/tools/instagram-full-size.css"],
       "js": ["dist/tools/instagram-full-size.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    },
+    {
+      "matches": ["https://x.com/*"],
+      "css": ["dist/tools/x-reply.css"],
+      "js": ["dist/tools/x-reply.js"],
       "run_at": "document_idle",
       "all_frames": false
     },

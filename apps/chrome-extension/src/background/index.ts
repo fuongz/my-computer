@@ -2,7 +2,8 @@
  * The service worker: the context menu, and the only place the API key is read.
  *
  * Everything in this file belongs to the Task Name Translator. Instagram Full
- * Size's downloads live in ./instagram.ts and are only wired up here. The other
+ * Size's downloads live in ./instagram.ts and X Reply Suggester's call in
+ * ./x-reply.ts; both are only wired up here. The other
  * tools need no worker — the Pinterest theme and YouTube Cinema are declared
  * content scripts, and the T1 tracker and the lottery live in the popup.
  *
@@ -36,8 +37,10 @@ import {
 } from "../tools/task-namer/constants";
 import { toTaskName } from "../tools/task-namer/naming";
 import { listenForInstagramDownloads } from "./instagram";
+import { listenForXReplies } from "./x-reply";
 
 listenForInstagramDownloads();
+listenForXReplies();
 
 const MENU_ID = "fz-translate-to-task-name";
 

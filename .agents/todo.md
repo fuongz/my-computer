@@ -1,5 +1,16 @@
 # Todo
 
+## X Reply Suggester (x.com)
+
+Gate: Lanework `FE-04` (approved: D1a nút nổi, D2a 3 gợi ý, D3b Copy + Insert,
+D4b setting giọng văn, D5a chỉ gửi text bôi đen, D6 dùng chung key, mặc định tắt).
+
+1. [x] `src/tools/x-reply/`: constants, definition (setting tone), rewrite (prompt + parse).
+2. [x] Worker: `background/x-reply.ts` trả lời request (kiểm tra sender x.com + tool bật).
+3. [x] `content.ts` + `overlay.css`: nút nổi, popover 3 gợi ý, Copy / Insert / Try again.
+4. [x] Wiring + version 1.0.1: registry, popup icon, manifest, package.json, README.
+5. [x] `bun run typecheck` + `bun run build` pass; test tay trên x.com do anh làm.
+
 ## Instagram Full Size: tiến trình khi tải + nút trên lưới ảnh
 
 Gate: Lanework `FE-03` (approved: D5a zip phần còn lại, D6a offscreen + blob:,

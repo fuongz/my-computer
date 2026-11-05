@@ -25,6 +25,7 @@ import { lottery } from "../tools/lottery/definition";
 import { pinterestTheme } from "../tools/pinterest-theme/definition";
 import { t1Tracker } from "../tools/t1-tracker/definition";
 import { taskNamer } from "../tools/task-namer/definition";
+import { xReply } from "../tools/x-reply/definition";
 import { youtubeCinema } from "../tools/youtube-cinema/definition";
 import type { ToolDefinition, ToolState } from "./types";
 
@@ -35,6 +36,7 @@ export const TOOLS: ToolDefinition[] = [
 	lottery,
 	youtubeCinema,
 	instagramFullSize,
+	xReply,
 ];
 
 export function getTool(id: string): ToolDefinition | undefined {

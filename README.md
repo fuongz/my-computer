@@ -33,6 +33,7 @@ before a second consumer exists is a package shaped by exactly one caller.
 | **Dò vé số**             | Checks a Vietnamese lottery ticket against one province's draw on one date.              | the popup itself         |
 | **YouTube Cinema**       | Gives a watch page's video the whole window — no masthead, no comments, no fullscreen.   | `youtube.com`            |
 | **Instagram Full Size**  | A button on every post photo: view it full size, download it, or zip a whole carousel.   | `instagram.com`          |
+| **X Reply Suggester**    | Select text on X — Vietnamese or English — for three natural English replies.            | `x.com`                  |
 
 The extension talks to seven servers and no more: pinterest.com and youtube.com
 (nothing, it only restyles them), instagram.com and its image CDN for a post's
@@ -83,6 +84,27 @@ bun run deploy:webapp  # vite build, then wrangler deploy
 `bun run dev` is the extension, not this — there are two apps and no sensible
 default, so each is named explicitly. Running both at once is two terminals, not
 one command.
+
+## X Reply Suggester
+
+Runs on `https://x.com/*` only, and on the same OpenRouter key and model as Task
+Name Translator (see below for setting them up). It is off until you switch it
+on in the popup, where you also pick the **Tone**: Casual (default), Friendly,
+Witty or Pro.
+
+Select what you want to say — Vietnamese, English or a mix — and a small button
+appears just past the selection. Press it and a card opens with what it picked
+up under **Selected** and three English replies, each phrased differently:
+`love your work` → `always love seeing your stuff` / `big fan of your work` / …
+
+Every reply has **Copy**. When the selection was made inside X's post or reply
+composer, each also has **Insert**, which writes the reply over the selected text
+through the composer's own input handling, so the character counter and the Post
+button stay in step. **Try again** asks for three new ones.
+
+Only the selected text is sent — never the post you are replying to. The tone is
+read from storage in the service worker, and the worker answers only an x.com
+page with the tool switched on.
 
 ## Task Name Translator
 
@@ -785,6 +807,12 @@ Those need Load unpacked and a human.
 > appears in its corner: view it full size, download it, or download every photo
 > in a carousel as one zip. It's off until you switch it on.
 >
+> • **X Reply Suggester** — on X, select what you want to say, in Vietnamese or
+> English, and get three natural English replies to copy, or to drop straight
+> into the reply box. Pick the tone in the popup: casual, friendly, witty or
+> professional. Runs on your own OpenRouter key, and it's off until you switch
+> it on.
+>
 > One appearance control, in the toolbar popup: follow your system, or pin
 > everything to light or dark.
 >
@@ -807,7 +835,8 @@ Those need Load unpacked and a human.
 | `https://esports-api.lolesports.com/*` | T1's schedule. Only requested once the tracker is switched on.            |
 | `https://lol.fandom.com/*`             | Leaguepedia, for which seed each empty bracket slot is for. Off by default; one request per tournament you open, cached for a day. |
 | `https://static.lolesports.com/*`      | Team logos in the tracker's list.                                         |
-| `https://openrouter.ai/*`              | The task-title call, on your own key, on the click that asks for it.      |
+| `https://openrouter.ai/*`              | The task-title and X reply calls, on your own key, on the click that asks for it. |
+| content script on `https://x.com/*`    | X Reply Suggester's button over a selection, and its card. Holds no key, makes no request of its own, and does nothing while the tool is off. |
 | `https://xskt.com.vn/*`                | The lottery draw pages. Only requested once **Dò vé số** is switched on, and only for the province and date you ask for. |
 | `https://www.instagram.com/*`          | Instagram Full Size's content script and stylesheet, and the one media-info request per post whose menu you open. Nothing while the tool is off. |
 | `https://*.cdninstagram.com/*`, `https://*.fbcdn.net/*` | Instagram's image CDN: reading a carousel's photos to zip them. |

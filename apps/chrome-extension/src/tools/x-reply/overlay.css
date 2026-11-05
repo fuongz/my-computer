@@ -1,0 +1,448 @@
+/*
+ * X Reply Suggester's button and card inside x.com. Derived from Task Name
+ * Translator's overlay.css with its own prefix, so the two never collide when
+ * both are switched on. Every property the card depends on is stated rather
+ * than inherited, because the host page styles everything.
+ */
+
+/* --- the button over the selection ------------------------------------- */
+
+/*
+ * Page coordinates and `position: absolute`, like the card: a control pinned to
+ * the viewport while the text it belongs to scrolls away is pointing at
+ * nothing. Both are placed by overlay.ts, which measures in page space.
+ */
+.fz-xr-trigger {
+	position: absolute;
+	z-index: 2147483647;
+
+	display: grid;
+	place-items: center;
+	box-sizing: border-box;
+	width: 30px;
+	height: 30px;
+	padding: 0;
+	margin: 0;
+
+	border: 1px solid #e4e5ea;
+	border-radius: 9px;
+	background: #fbfbfc;
+	box-shadow:
+		0 1px 2px rgba(9, 11, 16, 0.1),
+		0 6px 16px rgba(9, 11, 16, 0.16);
+
+	color: #16181f;
+	line-height: 0;
+	cursor: pointer;
+
+	animation: fz-xr-in 0.12s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.fz-xr-trigger:hover {
+	background: #ffffff;
+	border-color: #d3d6dd;
+}
+
+.fz-xr-trigger-icon {
+	display: block;
+	width: 17px;
+	height: 17px;
+}
+
+/* --- the popover -------------------------------------------------------- */
+
+.fz-xr-card {
+	position: absolute;
+	z-index: 2147483647;
+
+	box-sizing: border-box;
+	width: 360px;
+	max-width: calc(100vw - 40px);
+	padding: 0;
+	margin: 0;
+
+	border: 1px solid #e4e5ea;
+	border-radius: 14px;
+	background: #fbfbfc;
+	box-shadow:
+		0 2px 6px rgba(9, 11, 16, 0.08),
+		0 14px 34px rgba(9, 11, 16, 0.16);
+
+	font-family:
+		-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+	font-size: 13px;
+	line-height: 1.45;
+	color: #16181f;
+	text-align: left;
+	direction: ltr;
+
+	animation: fz-xr-in 0.16s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/*
+ * The fallback, for a right-click whose selection was already gone: there is
+ * nothing to point at, so the card stops pretending and goes to a corner. The
+ * `!important` beats the inline left/top overlay.ts would otherwise have set.
+ */
+.fz-xr-card[data-place="corner"] {
+	position: fixed;
+	right: 20px;
+	bottom: 20px;
+	left: auto !important;
+	top: auto !important;
+}
+
+.fz-xr-card[data-place="corner"] .fz-xr-arrow {
+	display: none;
+}
+
+/*
+ * A square stood on its corner, with the two edges that face the page kept and
+ * the two that face the card dropped — so the card's border appears to run
+ * around the arrow instead of behind it. Cheaper than two stacked triangles and
+ * it inherits the card's own colours.
+ */
+.fz-xr-arrow {
+	position: absolute;
+	width: 12px;
+	height: 12px;
+	margin-left: -6px;
+	border: 1px solid #e4e5ea;
+	background: #fbfbfc;
+	transform: rotate(45deg);
+}
+
+.fz-xr-card[data-place="below"] .fz-xr-arrow {
+	top: -7px;
+	border-right: 0;
+	border-bottom: 0;
+}
+
+.fz-xr-card[data-place="above"] .fz-xr-arrow {
+	bottom: -7px;
+	border-left: 0;
+	border-top: 0;
+}
+
+.fz-xr-card *,
+.fz-xr-card *::before,
+.fz-xr-card *::after {
+	box-sizing: border-box;
+	font-family: inherit;
+	letter-spacing: normal;
+	text-transform: none;
+}
+
+@keyframes fz-xr-in {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.fz-xr-card {
+		animation: none;
+	}
+}
+
+/* --- header ------------------------------------------------------------ */
+
+.fz-xr-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 10px 10px 10px 14px;
+	border-bottom: 1px solid #ececee;
+}
+
+.fz-xr-title {
+	margin: 0;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: #6b7280;
+}
+
+/*
+ * `place-items` rather than the button's own default centring: a host page can
+ * set `display`, `line-height` or `padding` on `button` and shift the mark off
+ * centre. The grid states it here instead.
+ */
+.fz-xr-close {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+	padding: 0;
+	border: 0;
+	border-radius: 7px;
+	background: transparent;
+	color: #6b7280;
+	line-height: 0;
+	cursor: pointer;
+}
+
+.fz-xr-close-mark {
+	display: block;
+	width: 15px;
+	height: 15px;
+}
+
+.fz-xr-close:hover {
+	background: rgba(11, 13, 18, 0.07);
+	color: #16181f;
+}
+
+/* --- body -------------------------------------------------------------- */
+
+.fz-xr-body {
+	padding: 14px;
+}
+
+.fz-xr-state {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+/* --- what was selected, before the rewrite ----------------------------- */
+
+.fz-xr-before {
+	min-width: 0;
+}
+
+.fz-xr-label {
+	display: block;
+	margin-bottom: 4px;
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: #9aa1ad;
+}
+
+/*
+ * Three lines, then an ellipsis. A selection can be a paragraph, and a card
+ * that grows to hold it pushes the replies — the thing you are here for — off
+ * the bottom of a short window.
+ */
+.fz-xr-source {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	overflow: hidden;
+	margin: 0;
+	font-size: 12px;
+	line-height: 1.45;
+	color: #6b7280;
+	user-select: text;
+	overflow-wrap: anywhere;
+}
+
+.fz-xr-note,
+.fz-xr-error {
+	margin: 0;
+	font-size: 12.5px;
+	color: #6b7280;
+}
+
+.fz-xr-error {
+	color: #b42318;
+}
+
+/* --- the suggestions ------------------------------------------------- */
+
+.fz-xr-list {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.fz-xr-item {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin: 0;
+	padding: 10px 12px;
+	border: 1px solid #ececee;
+	border-radius: 10px;
+	background: rgba(9, 11, 16, 0.035);
+}
+
+.fz-xr-reply {
+	margin: 0;
+	font-size: 14px;
+	font-weight: 500;
+	line-height: 1.4;
+	user-select: text;
+	overflow-wrap: anywhere;
+}
+
+.fz-xr-item .fz-xr-btn {
+	height: 26px;
+	padding: 0 10px;
+	font-size: 12px;
+}
+
+/* --- the spinner ------------------------------------------------------- */
+
+.fz-xr-busy {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.fz-xr-spinner {
+	flex: none;
+	width: 14px;
+	height: 14px;
+	border: 2px solid rgba(9, 11, 16, 0.18);
+	border-top-color: #16181f;
+	border-radius: 50%;
+	animation: fz-xr-spin 0.7s linear infinite;
+}
+
+@keyframes fz-xr-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.fz-xr-spinner {
+		animation-duration: 2.4s;
+	}
+}
+
+/* --- actions ----------------------------------------------------------- */
+
+/*
+ * Wraps rather than squeezes: with Insert offered there are
+ * several buttons, and the card is not always wide enough for one line.
+ */
+.fz-xr-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.fz-xr-btn {
+	min-width: 0;
+	height: 30px;
+	padding: 0 12px;
+	border: 1px solid transparent;
+	border-radius: 9px;
+	font-size: 12.5px;
+	font-weight: 600;
+	line-height: 1;
+	cursor: pointer;
+	transition: filter 0.14s ease;
+}
+
+.fz-xr-btn:disabled {
+	cursor: default;
+}
+
+.fz-xr-btn:hover:not(:disabled) {
+	filter: brightness(1.06);
+}
+
+.fz-xr-primary {
+	background: #7c3aed;
+	color: #ffffff;
+}
+
+.fz-xr-ghost {
+	background: transparent;
+	border-color: #e4e5ea;
+	color: #16181f;
+}
+
+.fz-xr-ghost:hover:not(:disabled) {
+	background: rgba(11, 13, 18, 0.05);
+}
+
+/* --- dark -------------------------------------------------------------- */
+
+@media (prefers-color-scheme: dark) {
+	.fz-xr-card {
+		border-color: #262a33;
+		background: #17181d;
+		color: #edeef2;
+		box-shadow:
+			inset 0 1px 0 rgba(255, 255, 255, 0.06),
+			0 2px 8px rgba(0, 0, 0, 0.5),
+			0 18px 40px rgba(0, 0, 0, 0.55);
+	}
+
+	.fz-xr-arrow {
+		border-color: #262a33;
+		background: #17181d;
+	}
+
+	.fz-xr-trigger {
+		border-color: #262a33;
+		background: #17181d;
+		color: #edeef2;
+		box-shadow:
+			0 1px 3px rgba(0, 0, 0, 0.5),
+			0 8px 20px rgba(0, 0, 0, 0.55);
+	}
+
+	.fz-xr-trigger:hover {
+		background: #202229;
+		border-color: #363b47;
+	}
+
+	.fz-xr-header {
+		border-bottom-color: #262a33;
+	}
+
+	.fz-xr-title,
+	.fz-xr-note,
+	.fz-xr-label,
+	.fz-xr-source,
+	.fz-xr-close {
+		color: #9aa1ad;
+	}
+
+	.fz-xr-close:hover {
+		background: rgba(255, 255, 255, 0.08);
+		color: #edeef2;
+	}
+
+	.fz-xr-item {
+		border-color: #262a33;
+		background: rgba(0, 0, 0, 0.3);
+	}
+
+	.fz-xr-error {
+		color: #fca5a5;
+	}
+
+	.fz-xr-spinner {
+		border-color: rgba(255, 255, 255, 0.2);
+		border-top-color: #edeef2;
+	}
+
+	.fz-xr-primary {
+		background: #8b5cf6;
+	}
+
+	.fz-xr-ghost {
+		border-color: #363b47;
+		color: #edeef2;
+	}
+
+	.fz-xr-ghost:hover:not(:disabled) {
+		background: rgba(255, 255, 255, 0.07);
+	}
+}

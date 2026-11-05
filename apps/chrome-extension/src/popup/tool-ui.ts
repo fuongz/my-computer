@@ -11,6 +11,7 @@
  */
 
 import {
+	BubbleChatEditIcon,
 	Calendar03Icon,
 	DarkModeIcon,
 	MaximizeScreenIcon,
@@ -25,6 +26,7 @@ import { PINTEREST_THEME_ID } from "../tools/pinterest-theme/constants";
 import { T1_TRACKER_ID } from "../tools/t1-tracker/constants";
 import { renderT1Panel } from "../tools/t1-tracker/panel";
 import { TASK_NAMER_ID } from "../tools/task-namer/constants";
+import { X_REPLY_ID } from "../tools/x-reply/constants";
 import { YOUTUBE_CINEMA_ID } from "../tools/youtube-cinema/constants";
 
 /** Every tool's mark, from Hugeicons' free Stroke Rounded set. */
@@ -34,6 +36,7 @@ const TOOL_ICONS: Record<string, IconData> = {
 	[TASK_NAMER_ID]: TaskEdit01Icon,
 	[LOTTERY_ID]: Ticket01Icon,
 	[YOUTUBE_CINEMA_ID]: MaximizeScreenIcon,
+	[X_REPLY_ID]: BubbleChatEditIcon,
 };
 
 export function getToolIcon(toolId: string): IconData | undefined {

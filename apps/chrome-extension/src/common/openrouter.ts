@@ -143,12 +143,14 @@ export async function complete(options: {
 	system: string;
 	user: string;
 	maxTokens?: number;
+	/** 0.2 unless the caller wants variety — see X Reply Suggester. */
+	temperature?: number;
 }): Promise<string> {
 	const body = (await request("/chat/completions", options.settings.apiKey, {
 		method: "POST",
 		body: JSON.stringify({
 			model: options.settings.model,
-			temperature: 0.2,
+			temperature: options.temperature ?? 0.2,
 			max_tokens: options.maxTokens ?? MAX_ANSWER_TOKENS,
 			reasoning: { enabled: false },
 			messages: [
