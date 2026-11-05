@@ -20,15 +20,18 @@
  * the video being gone, the video letterboxing rather than stretching, the
  * way home appearing over the video's top left, fading with the player's own
  * controls, leaving with cinema and — under a real mouse press — actually
- * reaching youtube.com; Shift+F and Escape both toggling from the keyboard;
+ * going back through the tab's own history rather than to youtube.com; Shift+F
+ * and Escape both toggling from the keyboard;
  * either of the two settings being off doing what it says; and YouTube's own
  * layout coming back intact each time. It also verifies the title beside
  * the way home: drawn once, the same text as the heading YouTube rendered below
  * the video, and gone with cinema.
  *
- * It does *not* verify: manifest parsing, and the two things a headless tab
- * cannot have — real fullscreen, which the tool stands down for, and a
- * client-side route change from a related video. Those need Load unpacked and a
+ * It does *not* verify: manifest parsing, and the things a headless tab cannot
+ * have — real fullscreen, which the tool stands down for; a client-side route
+ * change from a related video; and a tab whose first entry is the video
+ * itself, which is where the way back falls back to youtube.com rather than
+ * going back through history. Those need Load unpacked and a
  * human, as does the popup switch itself (bun run preview:popup covers the
  * dashboard's half).
  *
@@ -431,7 +434,7 @@ async function main(browser: Cdp, css: string, bundle: string) {
           return b.title;
         })()
       `)
-      ok('sits over the video, top left', placed === 'Back to YouTube', placed)
+      ok('sits over the video, top left', placed === 'Back', placed)
 
       const fades = await page.evaluate<string>(`
         (() => {
@@ -562,15 +565,25 @@ async function main(browser: Cdp, css: string, bundle: string) {
       await sleep(600)
       ok('switching it back on returns to cinema', await page.evaluate<boolean>(inCinema))
 
-      // Last, because it leaves the page: the way home under a real press.
-      console.log('\n  going home')
+      /*
+       * Last, because it leaves the page: the way back under a real press. What
+       * it proves is the change itself: the arrow follows this tab's own
+       * history rather than going to youtube.com, so in a tab this harness
+       * opened it lands on the about:blank that came before the watch page.
+       *
+       * The other half — a watch page opened straight into a fresh tab, which
+       * has no page behind it and so falls back to youtube.com — needs a tab
+       * whose first entry is the video itself, and CDP can only attach to a
+       * tab that already exists. That one is a human's check.
+       */
+      console.log('\n  going back')
       const reached = await pressBack(page, viewport)
-      ok('the way home can be pressed', reached)
-      const landed = await until(page, 'location.pathname === "/"', 20)
-      ok('and lands on youtube.com', landed, await page.evaluate<string>('location.href'))
+      ok('the way back can be pressed', reached)
+      const backed = await until(page, 'location.href.startsWith("about:blank")', 20)
       ok(
-        'with the page left as YouTube draws it',
-        await page.evaluate<boolean>(notInCinema)
+        'and it goes back through this tab’s own history, not to youtube.com',
+        backed,
+        await page.evaluate<string>('location.href')
       )
     }
 

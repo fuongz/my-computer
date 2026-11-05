@@ -5,10 +5,11 @@
  *
  * Its job is the html[data-fz-youtube-cinema] attribute cinema.css is scoped
  * to — plus the two things cinema owes the viewer for what hiding the rest of
- * the page takes away: a way home over the video, since hiding the masthead
- * hides the YouTube logo with it, and the video's title beside it, which lived
- * in the ytd-watch-metadata cinema also hides. Both are drawn over the same
- * #movie_player, and both exist only while the attribute decides they should.
+ * the page takes away: a way back over the video, which goes where the tab's
+ * own history says the page before this one was, and the video's title beside
+ * it, which lived in the ytd-watch-metadata cinema also hides. Both are drawn
+ * over the same #movie_player, and both exist only while the attribute decides
+ * they should.
  * That decision comes down to four questions:
  *
  *   - is the tool switched on,
@@ -55,7 +56,7 @@ let override: boolean | null = null;
 let on = false;
 
 /*
- * The way home's constants and state, declared here rather than beside the
+ * The way back's constants and state, declared here rather than beside the
  * functions that use them further down. The boot sequence below is synchronous
  * and reaches createBackButton() on any load where the mirrored state already
  * says the tool is on — which is every load after the first — and a `const`
@@ -244,11 +245,11 @@ function isTyping(target: EventTarget | null): boolean {
 /* --- the way out, top left ------------------------------------------- */
 
 /**
- * Cinema hides the masthead, and with it the YouTube logo — the one thing on
- * that page that goes home. So it puts one back, over the video where Netflix
- * keeps its own: only while cinema is on, and only while the player is showing
- * its controls, which cinema.css does by following the player's own autohide
- * class rather than tracking the pointer itself.
+ * The masthead goes with the rest of the page, and with it everything on it
+ * except the video. So cinema puts back one control over the video, where
+ * Netflix keeps its own: only while cinema is on, and only while the player is
+ * showing its controls, which cinema.css does by following the player's own
+ * autohide class rather than tracking the pointer itself.
  */
 function ensureBack(): void {
 	if (!on) {
@@ -268,8 +269,8 @@ function createBackButton(): HTMLButtonElement {
 	const element = document.createElement("button");
 	element.className = CINEMA_BACK_CLASS;
 	element.type = "button";
-	element.title = "Back to YouTube";
-	element.setAttribute("aria-label", "Back to YouTube");
+	element.title = "Back";
+	element.setAttribute("aria-label", "Back");
 
 	const svg = document.createElementNS(SVG_NS, "svg");
 	svg.setAttribute("viewBox", "0 0 24 24");
@@ -289,10 +290,27 @@ function createBackButton(): HTMLButtonElement {
 		// It sits on top of the video, where a click means play/pause.
 		event.preventDefault();
 		event.stopPropagation();
-		window.location.assign(YOUTUBE_HOME);
+		goBack();
 	});
 
 	return element;
+}
+
+/**
+ * Where the arrow points: the page this tab was on before this one. Somebody
+ * who reached the video from somewhere else — a search, a link, the feed —
+ * means to go back to *there*, and home is not there. A watch page opened
+ * straight into a fresh tab has no page behind it, and home is the only answer
+ * left, so the arrow is never without somewhere to go.
+ *
+ * `history.length` is the only tell there is, and it is a rough one — a page
+ * that pushed state of its own counts. That is the right side to be wrong on:
+ * backing into the same watch page's earlier entry is a no-op rather than a
+ * dead button.
+ */
+function goBack(): void {
+	if (history.length > 1) history.back();
+	else window.location.assign(YOUTUBE_HOME);
 }
 
 /* --- the title, beside the way out ------------------------------------ */
@@ -319,7 +337,7 @@ function videoTitleText(): string | null {
 }
 
 /**
- * One line of text, top left, right of the way home: only while cinema is on
+ * One line of text, top left, right of the way back: only while cinema is on
  * and there is a title to show. Plain text with no ARIA of its own — it is the
  * same heading YouTube's own page reads out when it is visible. No `title`
  * attribute for the cut-off case either: cinema.css makes it click-through, so

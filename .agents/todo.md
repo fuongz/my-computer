@@ -26,6 +26,23 @@ D7a cùng menu trên lưới, có Cancel).
 5. [x] `bun run gate` + `bun run check:instagram` pass. V3–V5 chờ anh test tay
        (Load unpacked, không tự mở IG).
 
+## YouTube Cinema: nút back dùng history của tab
+
+Gate: Lanework `FE-1` (awaiting approval).
+
+1. [x] `content.ts`: nút back gọi `history.back()` thay vì
+       `window.location.assign(YOUTUBE_HOME)`; khi tab không có entry trước
+       (`history.length <= 1`) mới fallback về `YOUTUBE_HOME`.
+2. [x] `content.ts` + `constants.ts`: đổi `title`/`aria-label` của nút theo
+       hành vi mới, giữ `YOUTUBE_HOME` làm fallback và sửa comment cho đúng.
+3. [x] `scripts/preview-youtube.ts`: sửa assertion đang hard-code
+       `"Back to YouTube"` cho khớp nhãn mới.
+4. [x] `README.md`: mô tả "going to youtube.com" → "quay lại trang trước của tab".
+5. [x] `bun run typecheck` + `bun run build:tools` + `build:tools:assets` pass.
+       `bun run preview:youtube` bị anh waive để tự QA tay; assertion của script
+       đã sửa cho khớp hành vi mới (back qua history của tab, không còn
+       "lands on youtube.com").
+
 ## Generated-image height
 
 1. [x] Raise the generated result's maximum height to 100vh.

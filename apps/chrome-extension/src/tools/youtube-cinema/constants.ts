@@ -19,13 +19,17 @@ export const CINEMA_ATTRIBUTE = "data-fz-youtube-cinema";
 export const CINEMA_BACK_CLASS = "fz-cinema-back";
 
 /**
- * Class on the video's title, top left beside the way home — what hiding
+ * Class on the video's title, top left beside the way back — what hiding
  * `ytd-watch-metadata` takes away. Same split as the button: cinema.css lays it
  * out, content.ts only ever toggles its presence and its text.
  */
 export const CINEMA_TITLE_CLASS = "fz-cinema-title";
 
-/** Where that button goes. */
+/**
+ * Where the back arrow goes when the tab has no page behind this one: a watch
+ * page opened straight into a fresh tab, which has no history to go back
+ * through. Everywhere else the tab's own history is the answer.
+ */
 export const YOUTUBE_HOME = "https://www.youtube.com/";
 
 /*

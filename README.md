@@ -227,8 +227,12 @@ that never looks quite native is worse than no control.
 What cinema does owe the viewer is a way home: hiding the masthead hides the
 YouTube logo with it. So it puts one back — a left arrow over the video's top
 left corner, where Netflix keeps its own, appearing and fading with the player's
-own controls and going to youtube.com. It exists only while the video is filling
-the window; the moment it isn't, the masthead is back and the arrow is not.
+own controls and going back a page in the tab's own history. Reach a video from
+a search, a link or the feed and the arrow returns you to *there*, which is what
+an arrow pointing left has always promised; a video opened straight into a fresh
+tab has no page behind it, and the arrow goes to youtube.com there, so it is
+never without somewhere to go. It exists only while the video is filling the
+window; the moment it isn't, the masthead is back and the arrow is not.
 
 Beside the arrow sits the video's title, which hiding the page below the video
 hides too: one line, cut with an ellipsis when it runs long, read from the
@@ -718,7 +722,8 @@ small player it replaced.
 The rest is the ways in and out, each under real input rather than a
 `element.click()`: the way home sitting over the top left, fading with the
 player's own controls, leaving with cinema and — under a real mouse press —
-reaching youtube.com; Shift+F leaving cinema and bringing YouTube's own layout
+going back through the tab's own history rather than to youtube.com;
+Shift+F leaving cinema and bringing YouTube's own layout
 and masthead back intact, then returning; Shift+F
 and Escape doing the same from the keyboard, `f` still giving real fullscreen —
 with cinema standing down and the toggle hiding itself while it lasts, and both
@@ -729,8 +734,10 @@ without a reload.
 It also checks the title beside the way home: drawn once, the same text as the
 heading YouTube rendered below the video, and gone with cinema and back with it.
 
-What it can't reach: manifest parsing, and a client-side route change from a
-related video. Those need Load unpacked and a human.
+What it can't reach: manifest parsing; a client-side route change from a
+related video; and a tab whose first entry is the video itself, which is the
+one case where the way back has no history to go through and falls back to
+youtube.com. Those need Load unpacked and a human.
 
 `bun run icons` is the same trick pointed at artwork: `assets/icon.svg` is the
 source of truth, and each size is rendered from the vector by the engine that
