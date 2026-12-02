@@ -20,6 +20,7 @@ import {
 } from "@hugeicons/core-free-icons";
 
 import type { IconData } from "../common/icons";
+import { FACEBOOK_CHATS_ID } from "../tools/facebook-chats/constants";
 import { LOTTERY_ID } from "../tools/lottery/constants";
 import { renderLotteryPanel } from "../tools/lottery/panel";
 import { PINTEREST_THEME_ID } from "../tools/pinterest-theme/constants";
@@ -37,6 +38,7 @@ const TOOL_ICONS: Record<string, IconData> = {
 	[LOTTERY_ID]: Ticket01Icon,
 	[YOUTUBE_CINEMA_ID]: MaximizeScreenIcon,
 	[X_REPLY_ID]: BubbleChatEditIcon,
+	[FACEBOOK_CHATS_ID]: BubbleChatEditIcon,
 };
 
 export function getToolIcon(toolId: string): IconData | undefined {

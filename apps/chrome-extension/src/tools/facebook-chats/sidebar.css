@@ -1,0 +1,163 @@
+[data-fz-chats-panel] { position: relative; }
+.fz-chats-privacy {
+	display: grid;
+	place-items: center;
+	align-self: center;
+	width: 36px;
+	height: 36px;
+	flex: 0 0 36px;
+	margin-inline-start: 8px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	color: var(--mwp-header-button-color, var(--primary-icon, #0866ff));
+	cursor: pointer;
+}
+.fz-chats-privacy svg { display: block; }
+.fz-chats-privacy:hover { background: var(--hover-overlay, #0000000d); }
+.fz-chats-privacy:focus-visible { outline: 3px solid #0866ff; outline-offset: -3px; }
+[data-fz-chat-locked] {
+	filter: blur(12px) !important;
+	pointer-events: none !important;
+	user-select: none !important;
+}
+[data-fz-message-privacy] { --mwp-message-list-actions-width: 112px !important; }
+[data-fz-message-actions] { display: flex !important; align-items: center !important; }
+.fz-message-privacy {
+	display: grid;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+	flex: 0 0 28px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	color: var(--secondary-icon, #65676b);
+	cursor: pointer;
+	opacity: 0;
+}
+.fz-message-privacy svg { display: block; }
+[data-fz-message-privacy]:hover .fz-message-privacy,
+[data-fz-message-privacy]:focus-within .fz-message-privacy,
+[data-fz-message-hidden] .fz-message-privacy { opacity: 1; }
+[data-fz-message-privacy]:hover [data-fz-message-actions],
+[data-fz-message-privacy]:focus-within [data-fz-message-actions],
+[data-fz-message-hidden] [data-fz-message-actions] { opacity: 1 !important; visibility: visible !important; }
+.fz-message-privacy:hover { background: var(--hover-overlay, #0000000d); }
+.fz-message-privacy:focus-visible { outline: 2px solid #0866ff; outline-offset: -2px; }
+[data-fz-message-blurred] { filter: blur(12px) !important; pointer-events: none !important; user-select: none !important; }
+[data-fz-chats-mini] > [data-fz-chats-content] {
+	/* Facebook positions this wrapper against all four edges. Reserve space
+	   for the toggle rather than letting the original header cover it. */
+	position: relative !important;
+	inset: auto !important;
+	flex: 1 1 auto !important;
+	min-height: 0 !important;
+	height: calc(100% - 52px) !important;
+}
+[data-fz-chats-mini] { box-sizing: border-box; }
+.fz-chats-tooltip {
+	position: fixed;
+	z-index: 2147483647;
+	max-width: 220px;
+	padding: 8px 12px;
+	border-radius: 8px;
+	background: var(--primary-text, #050505);
+	color: var(--card-background, #fff);
+	font: 14px/1.4 system-ui, sans-serif;
+	overflow-wrap: anywhere;
+	pointer-events: none;
+}
+.fz-chats-toggle {
+	display: grid;
+	place-items: center;
+	align-self: center;
+	margin: 0;
+	margin-inline-start: 8px;
+	padding: 0;
+	width: 36px;
+	height: 36px;
+	border: 0;
+	border-radius: 50%;
+	background: var(--secondary-button-background, #e4e6eb);
+	color: var(--primary-text, #050505);
+	cursor: pointer;
+	flex: 0 0 auto;
+}
+.fz-chats-toggle svg { display: block; width: 20px; height: 20px; }
+.fz-chats-toggle[data-collapsed="false"] svg { transform: rotate(180deg); }
+[data-fz-chats-panel] > .fz-chats-toggle {
+	margin-block: 8px;
+	margin-inline: auto;
+}
+.fz-chats-toggle:focus-visible, [data-fz-chats-link]:focus-visible {
+	outline: 3px solid #0866ff;
+	outline-offset: -3px;
+}
+[data-fz-chats-mini] {
+	display: flex !important;
+	flex-direction: column !important;
+	/* Keep the existing 80px rail inside an 8px inset on each side. */
+	width: 96px !important;
+	min-width: 96px !important;
+	max-width: 96px !important;
+	flex: 0 0 96px !important;
+	padding-inline: 8px !important;
+	border-inline-end: 0 !important;
+	overflow-x: hidden;
+}
+[data-fz-chats-mini] > .fz-chats-toggle { margin-inline: auto; }
+[data-fz-chats-mini] > :not([data-fz-chats-keep], .fz-chats-toggle),
+[data-fz-chats-mini] [data-fz-chats-keep]:not([data-fz-chats-avatar], [data-fz-chats-avatar] *) > :not([data-fz-chats-keep]) {
+	display: none !important;
+}
+[data-fz-chats-mini] [data-fz-chats-keep] {
+	min-width: 0 !important;
+	max-width: 100% !important;
+}
+[data-fz-chats-mini] [data-fz-chats-keep]:not([data-fz-chats-avatar], [data-fz-chats-avatar] *) {
+	padding-inline: 0 !important;
+	width: 100% !important;
+	box-sizing: border-box;
+	border-inline-end: 0 !important;
+}
+[data-fz-chats-mini] > [data-fz-chats-keep] {
+	flex: 1 1 auto !important;
+	min-height: 0 !important;
+	border-inline-end: 0 !important;
+}
+[data-fz-chats-mini] [role="grid"] {
+	overflow-y: auto !important;
+	scroll-padding-block: 8px;
+}
+[data-fz-chats-mini] [data-fz-chats-row] {
+	min-height: 64px !important;
+	margin-inline: 0 !important;
+}
+[data-fz-chats-mini] [data-fz-chats-link] {
+	display: flex !important;
+	align-items: center !important;
+	justify-content: center !important;
+	min-height: 64px !important;
+	padding: 4px !important;
+	box-sizing: border-box;
+	border-radius: 10px;
+}
+[data-fz-chats-mini] [data-fz-chats-link] [data-fz-chats-keep]:not([data-fz-chats-avatar]) {
+	display: flex !important;
+	align-items: center !important;
+	justify-content: center !important;
+	flex: 0 0 auto !important;
+}
+[data-fz-chats-mini] [data-fz-chats-link]:hover { background: var(--hover-overlay, #0000000d); }
+[data-fz-chats-mini] [data-fz-chats-selected] { background: var(--primary-deemphasized-button-background, #e7f3ff); }
+[data-fz-chats-mini] [data-fz-chats-avatar] {
+	width: 56px !important;
+	height: 56px !important;
+	flex-shrink: 0;
+	margin-inline: auto !important;
+	object-fit: cover;
+	border-radius: 50%;
+}

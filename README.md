@@ -33,9 +33,29 @@ before a second consumer exists is a package shaped by exactly one caller.
 | **Dò vé số**             | Checks a Vietnamese lottery ticket against one province's draw on one date.              | the popup itself         |
 | **YouTube Cinema**       | Gives a watch page's video the whole window — no masthead, no comments, no fullscreen.   | `youtube.com`            |
 | **Instagram Full Size**  | A button on every post photo: view it full size, download it, or zip a whole carousel.   | `instagram.com`          |
+| **Facebook Chats**       | Collapse Chats to an avatar sidebar with a remembered expand/collapse switch.           | `facebook.com/messages/*` |
 | **X Reply Suggester**    | Select text on X — Vietnamese or English — for three natural English replies.            | `x.com`                  |
 
-The extension talks to seven servers and no more: pinterest.com and youtube.com
+Facebook Chats only restyles the existing page and makes no network requests.
+Enable **Facebook Chats** in the popup, reload Facebook once after updating the
+extension, then use the arrow above Chats to collapse or expand the list. The
+avatar rail has 8px padding on each side and remembers its state on this browser. Expand it to search or
+filter chats. It only applies to `www.facebook.com/messages/*`; disabling the
+tool restores the original layout.
+
+The eye button beside the conversation header actions locks the message area:
+messages remain blurred and cannot be clicked or focused until you click the
+eye again. The lock follows chat changes in the current tab; a page reload
+starts unlocked. This only covers the message history, not the composer or the
+Chats list previews.
+
+Hover a message (or focus it from the keyboard) to find its own eye button
+beside the message actions. It blurs only that message; click again to reveal
+it. Individual hidden messages remain hidden through chat changes and
+rerenders in the current tab, reset on reload, and remain hidden when the
+whole-chat lock is unlocked.
+
+The other tools talk to: pinterest.com and youtube.com
 (nothing, it only restyles them), instagram.com and its image CDN for a post's
 full-size photos, lolesports.com for the schedule, OpenRouter for the task titles,
 xskt.com.vn for the lottery results, and lol.fandom.com for the seeds an unfilled

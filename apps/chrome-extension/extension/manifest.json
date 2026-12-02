@@ -23,6 +23,13 @@
   },
   "content_scripts": [
     {
+      "matches": ["https://www.facebook.com/*"],
+      "css": ["dist/tools/facebook-chats.css"],
+      "js": ["dist/tools/facebook-chats.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    },
+    {
       "matches": ["https://*.pinterest.com/*"],
       "css": ["dist/tools/pinterest-theme.css"],
       "js": ["dist/tools/pinterest-theme.js"],

@@ -1,5 +1,22 @@
 # Todo
 
+## Facebook Chats — mini sidebar (2026-11-16)
+
+Gate: Lanework `FE-05`, D1–D3 approved. Final visual QA belongs to the user;
+do not use Computer Use / cua_repl or browser automation for this task.
+
+1. [x] Inspect extension tool patterns and prepare a concrete review checklist.
+2. [x] Inspect user-supplied `facebook-chat.md`: navigation owns search/grid and is a sibling of the conversation; preserve the whole avatar wrapper.
+3. [x] Add Facebook Chats tool: collapse/expand control, avatar rail, remembered state and cleanup on disable/navigation.
+4. [x] Register tool in popup/manifest/build scripts and document usage.
+5. [x] Root typecheck + extension build pass. Before the user stopped Computer Use, verified local 80px rail, 20 links, +280px conversation width, keyboard tooltip, toggle, storage/reload, disable/restore, SPA, rerender, 320px/RTL; live Facebook collapse/expand/reload/avatar navigation also worked.
+6. [x] User-requested polish: center avatar paths, center SVG icon, move expanded toggle immediately after New message. Build/typecheck pass; no further browser automation.
+7. [ ] User visual QA of final polish: reload extension then Facebook; avatar/group centering, icon centering and placement, scrolling, tool off/on, dark mode and 200% zoom. Latest polish has not been visually verified.
+8. [x] Match Facebook's adjacent actions: 36px toggle with a 20px SVG; add 8px inline padding to the collapsed rail (96px total, retaining 80px inner width). User to verify visually; no Computer Use.
+9. [x] Add requested eye toggle beside conversation header actions: blur and make the message log inert until explicitly unlocked; preserve lock across SPA chat changes, start unlocked on reload; remove effects when tool disabled or leaving Messages. Composer and list previews retain their existing behavior.
+10. [x] Remove redundant end border on collapsed panel and retained inner containers; build/typecheck pass. User manual QA required for the eye button, lock/unlock, switching chats while locked, tool off/on and border removal. No Computer Use/browser automation.
+11. [x] Add per-message hover/focus eye buttons, toggle only that message's bubble while keeping its unlock control usable, retain by message id during rerenders in this tab, clean up when disabled. Whole-chat unlock preserves individual blurs. Typecheck/build and supplied-DOM anchor validation pass; user manual QA remains, no browser automation.
+
 ## X Reply Suggester (x.com)
 
 Gate: Lanework `FE-04` (approved: D1a nút nổi, D2a 3 gợi ý, D3b Copy + Insert,

@@ -20,6 +20,7 @@
  * import it through storage.ts.
  */
 
+import { facebookChats } from "../tools/facebook-chats/definition";
 import { instagramFullSize } from "../tools/instagram-full-size/definition";
 import { lottery } from "../tools/lottery/definition";
 import { pinterestTheme } from "../tools/pinterest-theme/definition";
@@ -37,6 +38,7 @@ export const TOOLS: ToolDefinition[] = [
 	youtubeCinema,
 	instagramFullSize,
 	xReply,
+	facebookChats,
 ];
 
 export function getTool(id: string): ToolDefinition | undefined {
